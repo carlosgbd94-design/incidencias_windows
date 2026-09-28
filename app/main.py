@@ -31,7 +31,14 @@ os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
     "--disable-domain-reliability --disable-client-side-phishing-detection "
     "--disable-sync --no-first-run --no-pings --no-service-autorun "
     "--no-proxy-server --disable-features=DnsOverHttps,DnsOverHttpsUpgrade --dns-over-https-mode=off "
-    "--disable-gpu --disable-gpu-compositing --disable-software-rasterizer"
+    "--disable-gpu --disable-gpu-compositing --disable-software-rasterizer "
+    # Sin esto, index.html (file://) no puede hacer fetch() de otro archivo
+    # file:// (js/bundle.js) -- lo necesita web/index.html para inyectar
+    # bundle.js como script inline en vez de <script src>, que es lo que
+    # permite que los errores de JS lleguen a window.onerror con datos reales
+    # en vez de "Script error." sin mensaje/línea (ver comentario en
+    # index.html). Inofensivo aquí: nunca se navega a contenido remoto.
+    "--allow-file-access-from-files"
 )
 os.environ.setdefault("QT_OPENGL", "software")
 

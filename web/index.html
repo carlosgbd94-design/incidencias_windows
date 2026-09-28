@@ -166,6 +166,26 @@
       _reportarErrorJs(`Promesa no manejada: ${e.reason && e.reason.stack ? e.reason.stack : e.reason}`);
     });
   </script>
-  <script src="js/bundle.js"></script>
+  <script>
+    // bundle.js se inyecta como texto (no <script src="...">) para que los
+    // errores realmente lleguen a window.onerror con mensaje/línea/columna --
+    // Chromium le da a cada recurso file:// un origen opaco (nunca "mismo
+    // origen" entre sí, ni estando en la misma carpeta que index.html), así
+    // que un <script src> externo SIEMPRE se reporta sanitizado como
+    // "Script error." sin datos (comportamiento confirmado, ver
+    // https://github.com/whatwg/html/issues/2440). Un <script> cuyo código
+    // llega como texto e insertado en el documento sí es inline de verdad,
+    // así que no le aplica esa sanitización. fetch() entre dos file://
+    // requiere --allow-file-access-from-files (ver QTWEBENGINE_CHROMIUM_FLAGS
+    // en app/main.py).
+    fetch("js/bundle.js")
+      .then((r) => r.text())
+      .then((codigo) => {
+        const s = document.createElement("script");
+        s.textContent = codigo;
+        document.body.appendChild(s);
+      })
+      .catch((e) => _reportarErrorJs(`No se pudo cargar js/bundle.js: ${e}`));
+  </script>
 </body>
 </html>
