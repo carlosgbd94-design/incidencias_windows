@@ -124,8 +124,13 @@ fn revisar_y_preparar(al_terminar: AlTerminar, al_terminar_sin_novedad: Option<A
     };
 
     // CONTROL_PASES_API_URL: solo para pruebas (servidor local que imita a GitHub).
-    let url_api = std::env::var("CONTROL_PASES_API_URL")
-        .unwrap_or_else(|_| format!("https://api.github.com/repos/{REPO}/releases/latest"));
+    let url_oficial = format!("https://api.github.com/repos/{REPO}/releases/latest");
+    // En release la URL es siempre la oficial (la variable no se lee).
+    let url_api = if cfg!(debug_assertions) {
+        std::env::var("CONTROL_PASES_API_URL").unwrap_or(url_oficial)
+    } else {
+        url_oficial
+    };
     let release = match pedir_json(&url_api) {
         Ok(r) => r,
         Err(e) => {
