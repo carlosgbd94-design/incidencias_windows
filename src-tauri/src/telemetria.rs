@@ -18,6 +18,13 @@ const SENTRY_DSN: &str =
 /// Debe llamarse al inicio de `run()`; el guard devuelto debe vivir hasta el
 /// final del proceso (al soltarse, vacía la cola de envío).
 pub fn iniciar() -> Option<sentry::ClientInitGuard> {
+    // Las ejecuciones de prueba (datos o carpeta de exportación alternativos)
+    // nunca reportan: sus errores provocados a propósito no son del trabajador.
+    if std::env::var_os("CONTROL_PASES_DATA_DIR").is_some()
+        || std::env::var_os("CONTROL_PASES_DIR_PRUEBA").is_some()
+    {
+        return None;
+    }
     let guard = sentry::init((
         SENTRY_DSN,
         sentry::ClientOptions {

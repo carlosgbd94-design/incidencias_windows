@@ -1,6 +1,6 @@
 [package]
 name = "control-pases-seseq"
-version = "1.8.0"
+version = "1.8.1"
 description = "Control de Pases e Incidencias SESEQ"
 edition = "2021"
 rust-version = "1.90"
