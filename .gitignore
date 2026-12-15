@@ -18,3 +18,8 @@ venv/
 # Editor/OS
 .vscode/
 Thumbs.db
+
+# Rust
+target/
+src-tauri/gen/
+dist_rust/
