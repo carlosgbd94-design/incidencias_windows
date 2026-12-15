@@ -10,11 +10,20 @@
      antivirus corporativo; confirmado con timestamps de app/diag.py). Si
      editas cualquier .css/.js fuente, hay que volver a correr ese script. -->
 <link rel="stylesheet" href="css/bundle.css">
-<!-- qrc:///qtwebchannel/qwebchannel.js: recurso interno que Qt registra
-     automáticamente en cuanto el proceso Python importa QtWebChannel (ver
-     app/main.py) -- no es un archivo suelto que haya que copiar a mano.
-     Reemplaza al puente window.pywebview.api de la versión anterior. -->
-<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<!-- Puente hacia el backend en Rust (Tauri): expone el mismo window.puente.llamar(
+     metodo, argsJson, callback) que antes entregaba QWebChannel, así api.js y
+     el resto de la interfaz no cambian. window.__TAURI__ lo inyecta Tauri
+     antes de cualquier script de la página (withGlobalTauri en
+     tauri.conf.json). -->
+<script>
+  window.puente = {
+    llamar(metodo, argsJson, callback) {
+      window.__TAURI__.core.invoke("llamar", { metodo, argsJson }).then(callback, (e) => {
+        callback(JSON.stringify({ ok: false, error: String(e), data: null }));
+      });
+    },
+  };
+</script>
 </head>
 <body>
   <div class="mesh-bg"><div class="blob"></div></div>

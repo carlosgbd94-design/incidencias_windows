@@ -1,0 +1,37 @@
+[package]
+name = "control-pases-seseq"
+version = "1.8.0"
+description = "Control de Pases e Incidencias SESEQ"
+edition = "2021"
+rust-version = "1.90"
+
+[lib]
+name = "control_pases_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ControlPasesSESEQ"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# Lo activa la compilación de release (como hace `cargo tauri build`).
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock"] }
+flate2 = "1.1.11"
+image = { version = "0.25.6", default-features = false, features = ["png"] }
+open = "5"
+pdf-writer = "0.15.0"
+rusqlite = { version = "0.40.2", features = ["bundled", "backup"] }
+sentry = { version = "0.36.0", default-features = false, features = ["backtrace", "contexts", "panic", "ureq", "rustls"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.10.9"
+tauri = "2"
+tauri-plugin-dialog = "2"
+ureq = { version = "2", features = ["json"] }
+winreg = "0.56.0"
