@@ -1,6 +1,5 @@
 """Arma el paquete MSIX para la Microsoft Store (sin firmar: lo firma la Store).
 
-Antes: cargo build --release --features custom-protocol
 Uso:   python scripts/build_msix.py
 
 La identidad (Partner Center > Identidad del producto) está en
@@ -8,6 +7,7 @@ installer/msix/identidad.json.
 """
 import glob
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -24,6 +24,12 @@ def main():
 
     version = re.search(r'APP_VERSION: &str = "([\d.]+)"',
                         (RAIZ / "src-tauri/src/version.rs").read_text(encoding="utf-8")).group(1)
+
+    # Sin --remap-path-prefix el binario lleva dentro la carpeta del usuario de
+    # Windows que lo compiló (rutas de las dependencias).
+    flags = [f"--remap-path-prefix={Path.home()}=~", f"--remap-path-prefix={RAIZ}=."]
+    subprocess.run(["cargo", "build", "--release", "--features", "custom-protocol"], cwd=RAIZ, check=True,
+                   env={**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)})
 
     shutil.rmtree(CONTENIDO, ignore_errors=True)
     (CONTENIDO / "Assets").mkdir(parents=True)
