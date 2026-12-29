@@ -96,6 +96,10 @@ pub fn mostrar_resultado_revision_manual(app: &AppHandle, motivo: Option<&str>) 
     js_api(app, &format!("Api.mostrarResultadoRevisionManual({arg});"));
 }
 
+fn mostrar_estado_revision(app: &AppHandle, estado: &str) {
+    js_api(app, &format!("Api.mostrarEstadoRevision({});", js(estado)));
+}
+
 fn mostrar_progreso_actualizacion(app: &AppHandle, mensaje: &str) {
     js_api(app, &format!("Api.mostrarProgresoActualizacion({});", js(mensaje)));
 }
@@ -223,9 +227,13 @@ pub fn run() {
             diag::log("evento shown (ventana creada)");
 
             let app_handle = app.handle().clone();
+            let app_estado = app.handle().clone();
             updater::iniciar_revision_en_segundo_plano(
                 Box::new(move |version| mostrar_dialogo_actualizacion(&app_handle, &version)),
-                None,
+                Some(Box::new(move |motivo| {
+                    let estado = if motivo.is_some() { "error" } else { "al_dia" };
+                    mostrar_estado_revision(&app_estado, estado)
+                })),
             );
             diag::log("a punto de iniciar el bucle de eventos");
             Ok(())

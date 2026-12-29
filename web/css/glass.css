@@ -157,6 +157,8 @@
   animation: update-badge-in .3s var(--ease-spring);
 }
 .update-badge svg { flex-shrink: 0; color: var(--success); }
+.update-badge-error { background: rgba(255,69,58,.1); border-color: rgba(255,69,58,.25); }
+.update-badge.update-badge-error svg { color: #ff453a; }
 @keyframes update-badge-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Botón "Buscar actualizaciones" -- a diferencia del chip de arriba, este sí

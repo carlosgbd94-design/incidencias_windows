@@ -168,10 +168,18 @@ function mostrarToast(mensaje, tipo = "success") {
 // Chip pasivo "Tienes la última versión" -- nunca se usa para avisar que hay
 // algo pendiente (eso es trabajo de mostrarDialogoActualizacion). No es
 // interactivo, así que no necesita ningún listener.
-function mostrarEstadoAlDia() {
-  const badge = document.getElementById("update-badge");
-  if (!badge) return;
-  badge.hidden = false;
+// "al_dia": chip verde. "error": chip rojo, nunca decir que está al día si la
+// revisión no se pudo completar.
+let _avisoFalloMostrado = false;
+function mostrarEstadoRevision(estado) {
+  const alDia = document.getElementById("update-badge");
+  const fallo = document.getElementById("update-badge-error");
+  if (alDia) alDia.hidden = estado !== "al_dia";
+  if (fallo) fallo.hidden = estado !== "error";
+  if (estado === "error" && !_avisoFalloMostrado) {
+    _avisoFalloMostrado = true;
+    mostrarToast("No se pudo buscar actualizaciones. Verifica tu conexión o instala la última versión a mano.", "error");
+  }
 }
 
 function mostrarProgresoActualizacion(texto) {
@@ -212,8 +220,10 @@ function mostrarDialogoActualizacion(version) {
   // (actualizacion_lista() en ese momento no sabía nada todavía) -- si ahora
   // SÍ hay una actualización real, ese chip queda desactualizado y
   // contradice al diálogo (confirmado en vivo: ambos se veían a la vez).
-  const badge = document.getElementById("update-badge");
-  if (badge) badge.hidden = true;
+  for (const id of ["update-badge", "update-badge-error"]) {
+    const chip = document.getElementById(id);
+    if (chip) chip.hidden = true;
+  }
 
   texto.textContent = `Hay una nueva versión (${version}) lista para instalar.`;
 
@@ -286,6 +296,10 @@ function buscarActualizacionesAhora() {
 // diálogo modal de siempre (mostrarDialogoActualizacion), no con esto.
 function mostrarResultadoRevisionManual(motivo) {
   _terminarBusquedaManual();
+  // La revisión manual pedida por el usuario siempre responde con un toast,
+  // así que aquí solo se actualiza el chip, sin el aviso automático.
+  _avisoFalloMostrado = true;
+  mostrarEstadoRevision(motivo === null || motivo === undefined ? "al_dia" : "error");
   if (motivo === null || motivo === undefined) {
     mostrarToast("Ya tienes la última versión instalada.", "success");
   } else if (motivo === "error") {
@@ -307,7 +321,7 @@ function mostrarErrorVista(container, mensaje) {
 
 window.Api = {
   llamar, mostrarToast, mostrarErrorVista,
-  mostrarEstadoAlDia, mostrarDialogoActualizacion,
+  mostrarEstadoRevision, mostrarDialogoActualizacion,
   mostrarProgresoActualizacion, ocultarProgresoActualizacion,
   buscarActualizacionesAhora, mostrarResultadoRevisionManual,
 };
@@ -1827,7 +1841,10 @@ window.Vistas.respaldo = async function (container) {
             if (datos && datos.version) {
               Api.mostrarDialogoActualizacion(datos.version);
             } else {
-              Api.mostrarEstadoAlDia();
+              // Si la revisión ya terminó, refleja su resultado; si no, el
+              // lado nativo avisa cuando termine.
+              return Api.llamar("estado_revision")
+                .then((estado) => { if (estado) Api.mostrarEstadoRevision(estado); });
             }
           })
           .catch(() => {});

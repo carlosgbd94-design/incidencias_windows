@@ -73,7 +73,10 @@
             if (datos && datos.version) {
               Api.mostrarDialogoActualizacion(datos.version);
             } else {
-              Api.mostrarEstadoAlDia();
+              // Si la revisión ya terminó, refleja su resultado; si no, el
+              // lado nativo avisa cuando termine.
+              return Api.llamar("estado_revision")
+                .then((estado) => { if (estado) Api.mostrarEstadoRevision(estado); });
             }
           })
           .catch(() => {});

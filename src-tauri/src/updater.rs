@@ -3,8 +3,8 @@
 //!
 //! Al abrir la app revisa en segundo plano si hay una versión más nueva, la
 //! descarga y verifica su SHA256 sin instalarla todavía; la instalación real
-//! ocurre en silencio al cerrar la ventana. Cualquier fallo se ignora: la app
-//! debe funcionar igual que si este módulo no existiera.
+//! ocurre en silencio al cerrar la ventana. Un fallo al revisar no bloquea
+//! nada: se avisa en pantalla y se reporta a Sentry.
 //!
 //! El estado "ya verificado, listo para instalar" también se persiste en disco
 //! (listo.json): si una sesión se queda colgada y hay que matarla desde el
@@ -26,6 +26,7 @@ use sha2::{Digest, Sha256};
 
 use crate::diag;
 use crate::rutas::data_dir;
+use crate::telemetria;
 use crate::version::APP_VERSION;
 
 const REPO: &str = "carlosgbd94-design/incidencias_windows";
@@ -36,6 +37,21 @@ const HELPER_EXE: &str = "ControlPasesSESEQ_UpdateHelper.exe";
 
 /// (ruta del instalador, versión) ya verificados en esta sesión.
 static LISTO: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+/// Resultado de la última revisión terminada: `None` mientras no termina.
+static REVISION_OK: Mutex<Option<bool>> = Mutex::new(None);
+
+/// "al_dia" o "error"; `None` si todavía no se sabe.
+pub fn estado_revision() -> Option<&'static str> {
+    REVISION_OK.lock().unwrap().map(|ok| if ok { "al_dia" } else { "error" })
+}
+
+/// Deja constancia de un fallo: en el log siempre, en Sentry una vez por sesión.
+fn registrar_fallo(detalle: &str) {
+    diag::log(&format!("updater: FALLÓ la revisión ({detalle}) -> se reintentará la próxima apertura"));
+    static REPORTADO: std::sync::Once = std::sync::Once::new();
+    REPORTADO.call_once(|| telemetria::reportar(&format!("updater: falló la revisión: {detalle}")));
+}
 
 pub type AlTerminar = Box<dyn Fn(String) + Send + 'static>;
 /// `None` = ya estaba al día; `Some(motivo)` = otro desenlace sin actualización.
@@ -118,6 +134,7 @@ fn sha256_de(ruta: &Path) -> Result<String, String> {
 fn revisar_y_preparar(al_terminar: AlTerminar, al_terminar_sin_novedad: Option<AlTerminarSinNovedad>) {
     diag::log(&format!("updater: revisando actualizaciones (versión local instalada: {APP_VERSION})"));
     let sin_novedad = |motivo: Option<&str>| {
+        *REVISION_OK.lock().unwrap() = Some(motivo.is_none());
         if let Some(cb) = &al_terminar_sin_novedad {
             cb(motivo.map(str::to_string));
         }
@@ -134,7 +151,7 @@ fn revisar_y_preparar(al_terminar: AlTerminar, al_terminar_sin_novedad: Option<A
     let release = match pedir_json(&url_api) {
         Ok(r) => r,
         Err(e) => {
-            diag::log(&format!("updater: FALLÓ la revisión ({e}) -> se ignora, se reintentará la próxima apertura"));
+            registrar_fallo(&e.to_string());
             return sin_novedad(Some("error"));
         }
     };
@@ -163,7 +180,7 @@ fn revisar_y_preparar(al_terminar: AlTerminar, al_terminar_sin_novedad: Option<A
     let buscar = |sufijo: &str| assets.iter().find(|(n, _)| n.to_lowercase().ends_with(sufijo)).cloned();
     let (Some((exe_nombre, exe_url)), Some((sha_nombre, sha_url))) = (buscar("_setup.exe"), buscar(".sha256"))
     else {
-        diag::log("updater: faltan assets esperados en el release -> aborta, no arriesga instalar sin verificar");
+        registrar_fallo("faltan assets esperados en el release; no se instala sin verificar");
         return sin_novedad(Some("faltan_assets"));
     };
 
@@ -178,7 +195,7 @@ fn revisar_y_preparar(al_terminar: AlTerminar, al_terminar_sin_novedad: Option<A
         resultado = descargar(&exe_url, &ruta_exe);
     }
     if let Err(e) = resultado {
-        diag::log(&format!("updater: FALLÓ la revisión ({e}) -> se ignora, se reintentará la próxima apertura"));
+        registrar_fallo(&e.to_string());
         return sin_novedad(Some("error"));
     }
     diag::log("updater: descarga completa, verificando checksum...");
@@ -189,9 +206,7 @@ fn revisar_y_preparar(al_terminar: AlTerminar, al_terminar_sin_novedad: Option<A
         .unwrap_or_default();
     let real = sha256_de(&ruta_exe).unwrap_or_default();
     if real != esperado {
-        diag::log(&format!(
-            "updater: CHECKSUM NO COINCIDE (esperado={esperado}, real={real}) -> descarta la descarga, no instala nada"
-        ));
+        registrar_fallo(&format!("checksum no coincide (esperado={esperado}, real={real}); se descarta la descarga"));
         let _ = std::fs::remove_file(&ruta_exe);
         let _ = std::fs::remove_file(&ruta_sha);
         return sin_novedad(Some("checksum")); // descarga corrupta o manipulada: NUNCA instalar esto
@@ -203,6 +218,7 @@ fn revisar_y_preparar(al_terminar: AlTerminar, al_terminar_sin_novedad: Option<A
     let ruta_txt = ruta_exe.to_string_lossy().to_string();
     *LISTO.lock().unwrap() = Some((ruta_txt.clone(), version_remota.clone()));
     guardar_marca(&ruta_txt, &version_remota);
+    *REVISION_OK.lock().unwrap() = Some(true);
     al_terminar(version_remota);
 }
 

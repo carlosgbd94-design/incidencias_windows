@@ -191,6 +191,7 @@ impl Backend {
                 Some((ruta, version)) => json!({"ruta": ruta, "version": version}),
                 None => Value::Null,
             }),
+            "estado_revision" => ok(json!(updater::estado_revision())),
             "actualizar_ahora" => self.actualizar_ahora(),
             "revisar_actualizaciones_ahora" => self.revisar_actualizaciones_ahora(),
             // ---------------- Perfil ----------------
