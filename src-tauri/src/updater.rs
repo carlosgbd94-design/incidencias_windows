@@ -41,8 +41,19 @@ static LISTO: Mutex<Option<(String, String)>> = Mutex::new(None);
 /// Resultado de la última revisión terminada: `None` mientras no termina.
 static REVISION_OK: Mutex<Option<bool>> = Mutex::new(None);
 
-/// "al_dia" o "error"; `None` si todavía no se sabe.
+/// Las apps de la Microsoft Store viven en `...\WindowsApps\`; ahí el
+/// actualizador propio no debe hacer nada.
+pub fn desde_la_store() -> bool {
+    std::env::current_exe()
+        .map(|p| p.components().any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps")))
+        .unwrap_or(false)
+}
+
+/// "al_dia", "error" o "store"; `None` si todavía no se sabe.
 pub fn estado_revision() -> Option<&'static str> {
+    if desde_la_store() {
+        return Some("store");
+    }
     REVISION_OK.lock().unwrap().map(|ok| if ok { "al_dia" } else { "error" })
 }
 

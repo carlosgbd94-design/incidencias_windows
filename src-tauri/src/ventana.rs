@@ -169,7 +169,7 @@ pub fn run() {
     diag::reiniciar();
     diag::log("main() inicio");
 
-    let hubo_reparacion = updater::reparar_si_quedo_pendiente();
+    let hubo_reparacion = !updater::desde_la_store() && updater::reparar_si_quedo_pendiente();
     diag::log(&format!("reparar_si_quedo_pendiente() -> {hubo_reparacion}"));
     let version_anterior = updater::revisar_si_se_acaba_de_actualizar();
 
@@ -183,9 +183,7 @@ pub fn run() {
         .setup(move |app| {
             let backend = Backend::new(app.handle().clone())?;
             diag::log("Backend creado (conexión SQLite abierta)");
-            if let Some(perfil) = backend.perfil() {
-                telemetria::establecer_usuario(&perfil);
-            }
+            telemetria::identificar_instalacion();
             app.manage(Arc::new(backend));
 
             let (ancho, alto, maximizada) = leer_geometria();
@@ -226,6 +224,12 @@ pub fn run() {
                 .build()?;
             diag::log("evento shown (ventana creada)");
 
+            // Instalada desde la Microsoft Store, la Store actualiza la app.
+            if updater::desde_la_store() {
+                diag::log("updater: instalada desde Microsoft Store -> no se buscan actualizaciones");
+                diag::log("a punto de iniciar el bucle de eventos");
+                return Ok(());
+            }
             let app_handle = app.handle().clone();
             let app_estado = app.handle().clone();
             updater::iniciar_revision_en_segundo_plano(

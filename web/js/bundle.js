@@ -174,6 +174,9 @@ let _avisoFalloMostrado = false;
 function mostrarEstadoRevision(estado) {
   const alDia = document.getElementById("update-badge");
   const fallo = document.getElementById("update-badge-error");
+  // Instalada desde la Store: sin chips ni botón de buscar actualizaciones.
+  const boton = document.getElementById("btn-buscar-actualizaciones");
+  if (boton) boton.style.display = estado === "store" ? "none" : "";
   if (alDia) alDia.hidden = estado !== "al_dia";
   if (fallo) fallo.hidden = estado !== "error";
   if (estado === "error" && !_avisoFalloMostrado) {

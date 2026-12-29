@@ -23,3 +23,4 @@ Thumbs.db
 target/
 src-tauri/gen/
 dist_rust/
+dist_msix/

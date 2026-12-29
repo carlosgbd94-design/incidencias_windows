@@ -4,9 +4,10 @@
 //!
 //! Captura bugs reales (errores de métodos, pánicos, errores de JS), pero NO
 //! cuelgues sin excepción -- para eso sigue estando la bitácora (diag.rs).
+use std::hash::{BuildHasher, Hasher};
+
 use sentry::protocol::{Attachment, User};
 
-use crate::db::Fila;
 use crate::rutas::data_dir;
 use crate::version::APP_VERSION;
 
@@ -30,31 +31,53 @@ pub fn iniciar() -> Option<sentry::ClientInitGuard> {
         sentry::ClientOptions {
             release: Some(format!("control-pases-seseq@{APP_VERSION}").into()),
             send_default_pii: false,
+            // Sin esto se envía el nombre del equipo.
+            server_name: Some("equipo".into()),
             ..Default::default()
         },
     ));
     guard.is_enabled().then_some(guard)
 }
 
-/// Asocia los reportes de esta sesión con el trabajador de este equipo (un
-/// solo trabajador por instalación), para saber de quién es cada reporte.
-pub fn establecer_usuario(perfil: &Fila) {
-    let texto = |k: &str| {
-        perfil
-            .get(k)
-            .and_then(|v| v.as_str())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("desconocido")
-            .to_string()
-    };
+/// Identifica la instalación, no a la persona: un número al azar guardado junto
+/// a los datos. Ningún reporte lleva nombre, número de empleado ni nombre del
+/// equipo. El mismo número queda en startup.log, para poder relacionar un
+/// reporte con un equipo cuando su dueño lo comparte.
+pub fn identificar_instalacion() {
+    if sentry::Hub::current().client().is_none() {
+        return;
+    }
+    let ruta = data_dir().join("id_instalacion.txt");
+    let guardado = std::fs::read_to_string(&ruta)
+        .ok()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty());
+    let id = guardado.unwrap_or_else(|| {
+        // RandomState trae semillas al azar del sistema: basta para distinguir equipos.
+        let azar = || std::collections::hash_map::RandomState::new().build_hasher().finish();
+        let nuevo = format!("{:016x}{:016x}", azar(), azar());
+        let _ = std::fs::write(&ruta, &nuevo);
+        nuevo
+    });
+    crate::diag::log(&format!("telemetria: instalación {id}"));
     sentry::configure_scope(|scope| {
         scope.set_user(Some(User {
-            id: Some(texto("no_empleado")),
-            username: Some(texto("nombre")),
+            id: Some(id),
             ..Default::default()
         }));
     });
+}
+
+/// Quita la carpeta del usuario de Windows (suele llevar su nombre) de
+/// cualquier texto antes de enviarlo.
+fn anonimizar(texto: &str) -> String {
+    let Ok(perfil) = std::env::var("USERPROFILE") else { return texto.to_string() };
+    if perfil.is_empty() {
+        return texto.to_string();
+    }
+    [perfil.replace('\\', "\\\\"), perfil.replace('\\', "/"), perfil]
+        .iter()
+        .fold(texto.to_string(), |acc, forma| acc.replace(forma.as_str(), "%USERPROFILE%"))
 }
 
 /// Envía un error ya capturado, con el startup.log de la sesión adjunto.
@@ -65,7 +88,7 @@ pub fn reportar(mensaje: &str) {
     let adjunto = std::fs::read(data_dir().join("startup.log")).ok().map(|bytes| {
         let inicio = bytes.len().saturating_sub(100_000);
         Attachment {
-            buffer: bytes[inicio..].to_vec(),
+            buffer: anonimizar(&String::from_utf8_lossy(&bytes[inicio..])).into_bytes(),
             filename: "startup.log".into(),
             content_type: Some("text/plain".into()),
             ..Default::default()
@@ -78,7 +101,7 @@ pub fn reportar(mensaje: &str) {
             }
         },
         || {
-            sentry::capture_message(mensaje, sentry::Level::Error);
+            sentry::capture_message(&anonimizar(mensaje), sentry::Level::Error);
         },
     );
 }

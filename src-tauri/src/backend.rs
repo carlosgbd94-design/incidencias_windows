@@ -142,10 +142,6 @@ impl Backend {
         Ok(Backend { conn: Mutex::new(conn), app })
     }
 
-    pub fn perfil(&self) -> Option<Fila> {
-        let conn = self.conn.lock().ok()?;
-        obtener_perfil(&conn).ok()
-    }
 
     /// Punto de entrada del puente JS: despacha por nombre, con los
     /// argumentos y la respuesta codificados como JSON (igual que el
