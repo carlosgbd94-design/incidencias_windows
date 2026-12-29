@@ -310,6 +310,12 @@ pub fn reparar_si_quedo_pendiente() -> bool {
         diag::log("updater: reparar_si_quedo_pendiente() -> no había ninguna marca pendiente de una sesión anterior");
         return false;
     };
+    // La marca sigue en disco después de una actualización que SÍ se aplicó:
+    // sin esta comparación, la versión recién instalada se reinstalaba sola.
+    if version_a_tupla(&version) <= version_a_tupla(APP_VERSION) {
+        diag::log(&format!("updater: la marca pendiente ({version}) ya está instalada -> se descarta"));
+        return false;
+    }
     diag::log(&format!(
         "updater: había una actualización verificada de una sesión anterior ({version}) que nunca se pudo \
          aplicar -> se lanza ahora, antes de abrir la ventana"
