@@ -19,6 +19,7 @@ window.Vistas.pases = async function (container) {
 
   container.innerHTML = `
     <div class="page-header">
+      <p class="page-kicker" id="pases-periodo"></p>
       <h1 class="page-title">Pases de Salida</h1>
       <p class="page-subtitle">Límite: 6 horas al mes, máximo 2 horas por día (Art. 92 fracciones I, III CGT).</p>
     </div>
@@ -49,6 +50,7 @@ window.Vistas.pases = async function (container) {
   const body = container.querySelector("#pases-body");
 
   async function render() {
+    container.querySelector("#pases-periodo").textContent = `${MESES_PASES[mes - 1]} ${anio}`;
     try {
       if (seccion === "particulares") await renderParticulares(); else await renderOficiales();
     } catch (e) {

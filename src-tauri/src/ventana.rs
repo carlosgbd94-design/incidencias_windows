@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 use tauri::webview::PageLoadEvent;
+use tauri::window::{Effect, EffectsBuilder};
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::backend::Backend;
@@ -65,6 +66,30 @@ fn transparencia_habilitada() -> bool {
         .and_then(|k| k.get_value::<u32, _>("EnableTransparency"))
         .map(|v| v != 0)
         .unwrap_or(true)
+}
+
+/// Mica (el fondo translúcido que pinta Windows) solo existe en Windows 11.
+fn admite_mica() -> bool {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    use winreg::RegKey;
+    RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+        .and_then(|k| k.get_value::<String, _>("CurrentBuildNumber"))
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+        .is_some_and(|build| build >= 22000)
+}
+
+/// La caché de WebView2 puede servir la interfaz de la versión anterior, así
+/// que se borra al cambiar de versión (no en cada arranque).
+fn limpiar_cache_si_cambio_la_version(datos_webview: &std::path::Path) {
+    let marca = datos_webview.join("version_cache.txt");
+    if std::fs::read_to_string(&marca).ok().as_deref() == Some(APP_VERSION) {
+        return;
+    }
+    let _ = std::fs::remove_dir_all(datos_webview.join("EBWebView").join("Default").join("Cache"));
+    let _ = std::fs::create_dir_all(datos_webview);
+    let _ = std::fs::write(marca, APP_VERSION);
 }
 
 /// Ejecuta `expr` en la página cuando `window.Api` ya existe. bundle.js se
@@ -197,9 +222,10 @@ pub fn run() {
             // itinerante): un perfil de usuario itinerante puede vivir en un
             // recurso de red, y el caché de Chromium sobre SMB es lentísimo.
             let datos_webview = data_dir().join("webview2");
-            let _ = std::fs::remove_dir_all(datos_webview.join("EBWebView").join("Default").join("Cache"));
+            limpiar_cache_si_cambio_la_version(&datos_webview);
+            let mica = transparencia_ok && admite_mica();
 
-            let _ventana = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let mut ventana = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Control de Pases e Incidencias - SESEQ")
                 .inner_size(ancho as f64, alto as f64)
                 .min_inner_size(ANCHO_MINIMO as f64, ALTO_MINIMO as f64)
@@ -217,11 +243,19 @@ pub fn run() {
                             let _ = w.eval("document.documentElement.dataset.transparencia = \"off\"");
                         }
                     }
+                    if mica {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.eval("document.documentElement.dataset.mica = \"on\"");
+                        }
+                    }
                     if version_anterior.is_some() {
                         mostrar_toast(app, &format!("Se actualizó a la versión {APP_VERSION}."), "update");
                     }
-                })
-                .build()?;
+                });
+            if mica {
+                ventana = ventana.transparent(true).effects(EffectsBuilder::new().effect(Effect::Mica).build());
+            }
+            ventana.build()?;
             diag::log("evento shown (ventana creada)");
 
             // Instalada desde la Microsoft Store, la Store actualiza la app.

@@ -348,7 +348,7 @@ function montarSegmented(el, { valores, valorInicial, onChange = () => {} }) {
     const activo = el.querySelector(`button[data-v="${valor}"]`);
     if (activo) {
       thumb.style.width = activo.offsetWidth + "px";
-      thumb.style.transform = `translateX(${activo.offsetLeft - 2}px)`;
+      thumb.style.transform = `translateX(${activo.offsetLeft - 4}px)`;
     }
   }
 
@@ -839,6 +839,7 @@ window.Vistas.pases = async function (container) {
 
   container.innerHTML = `
     <div class="page-header">
+      <p class="page-kicker" id="pases-periodo"></p>
       <h1 class="page-title">Pases de Salida</h1>
       <p class="page-subtitle">Límite: 6 horas al mes, máximo 2 horas por día (Art. 92 fracciones I, III CGT).</p>
     </div>
@@ -869,6 +870,7 @@ window.Vistas.pases = async function (container) {
   const body = container.querySelector("#pases-body");
 
   async function render() {
+    container.querySelector("#pases-periodo").textContent = `${MESES_PASES[mes - 1]} ${anio}`;
     try {
       if (seccion === "particulares") await renderParticulares(); else await renderOficiales();
     } catch (e) {
@@ -1489,7 +1491,9 @@ window.Vistas.exportar = async function (container) {
   });
   const inJefe = document.createElement("input");
   inJefe.className = "glass-input";
-  inJefe.value = "Dra. Claudia Elizabeth Vázquez Robledo";
+  // Se recuerda en este equipo; el código no trae el nombre de nadie.
+  inJefe.value = localStorage.getItem("jefeInmediato") || "";
+  inJefe.addEventListener("input", () => localStorage.setItem("jefeInmediato", inJefe.value));
   container.querySelector("#exp-jefe").appendChild(inJefe);
 
   function aplicarRango(desde, hasta) {
@@ -1781,7 +1785,7 @@ window.Vistas.respaldo = async function (container) {
     const cont = document.getElementById("content-area");
     cont.innerHTML = "";
     const wrapper = document.createElement("div");
-    wrapper.className = "view";
+    wrapper.className = `view view-${nombre}`;
     cont.appendChild(wrapper);
     window.Vistas[nombre](wrapper);
     try { localStorage.setItem("ultimaVista", nombre); } catch (e) { /* ignorar */ }
@@ -1790,6 +1794,18 @@ window.Vistas.respaldo = async function (container) {
   document.querySelectorAll(".nav-item").forEach((el) => {
     el.addEventListener("click", () => activar(el.dataset.view));
   });
+
+  const btnAcerca = document.getElementById("btn-acerca");
+  const panelAcerca = document.getElementById("acerca-panel");
+  const mostrarAcerca = (ver) => {
+    panelAcerca.classList.toggle("oculto", !ver);
+    btnAcerca.setAttribute("aria-expanded", String(ver));
+  };
+  btnAcerca.addEventListener("click", () => mostrarAcerca(panelAcerca.classList.contains("oculto")));
+  document.addEventListener("click", (e) => {
+    if (!panelAcerca.contains(e.target) && !btnAcerca.contains(e.target)) mostrarAcerca(false);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") mostrarAcerca(false); });
 
   let inicial = "perfil";
   try { inicial = localStorage.getItem("ultimaVista") || "perfil"; } catch (e) { /* ignorar */ }

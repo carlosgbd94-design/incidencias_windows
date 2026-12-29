@@ -2,4 +2,4 @@
 //!
 //! IMPORTANTE: debe coincidir siempre con `MyAppVersion` en
 //! installer/setup_rust.iss y con `version` en Cargo.toml / tauri.conf.json.
-pub const APP_VERSION: &str = "1.9.1";
+pub const APP_VERSION: &str = "2.0.0";

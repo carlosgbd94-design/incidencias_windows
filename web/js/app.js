@@ -10,7 +10,7 @@
     const cont = document.getElementById("content-area");
     cont.innerHTML = "";
     const wrapper = document.createElement("div");
-    wrapper.className = "view";
+    wrapper.className = `view view-${nombre}`;
     cont.appendChild(wrapper);
     window.Vistas[nombre](wrapper);
     try { localStorage.setItem("ultimaVista", nombre); } catch (e) { /* ignorar */ }
@@ -19,6 +19,18 @@
   document.querySelectorAll(".nav-item").forEach((el) => {
     el.addEventListener("click", () => activar(el.dataset.view));
   });
+
+  const btnAcerca = document.getElementById("btn-acerca");
+  const panelAcerca = document.getElementById("acerca-panel");
+  const mostrarAcerca = (ver) => {
+    panelAcerca.classList.toggle("oculto", !ver);
+    btnAcerca.setAttribute("aria-expanded", String(ver));
+  };
+  btnAcerca.addEventListener("click", () => mostrarAcerca(panelAcerca.classList.contains("oculto")));
+  document.addEventListener("click", (e) => {
+    if (!panelAcerca.contains(e.target) && !btnAcerca.contains(e.target)) mostrarAcerca(false);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") mostrarAcerca(false); });
 
   let inicial = "perfil";
   try { inicial = localStorage.getItem("ultimaVista") || "perfil"; } catch (e) { /* ignorar */ }

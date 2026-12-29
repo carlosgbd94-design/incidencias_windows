@@ -69,7 +69,9 @@ window.Vistas.exportar = async function (container) {
   });
   const inJefe = document.createElement("input");
   inJefe.className = "glass-input";
-  inJefe.value = "Dra. Claudia Elizabeth Vázquez Robledo";
+  // Se recuerda en este equipo; el código no trae el nombre de nadie.
+  inJefe.value = localStorage.getItem("jefeInmediato") || "";
+  inJefe.addEventListener("input", () => localStorage.setItem("jefeInmediato", inJefe.value));
   container.querySelector("#exp-jefe").appendChild(inJefe);
 
   function aplicarRango(desde, hasta) {

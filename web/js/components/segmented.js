@@ -13,7 +13,7 @@ function montarSegmented(el, { valores, valorInicial, onChange = () => {} }) {
     const activo = el.querySelector(`button[data-v="${valor}"]`);
     if (activo) {
       thumb.style.width = activo.offsetWidth + "px";
-      thumb.style.transform = `translateX(${activo.offsetLeft - 2}px)`;
+      thumb.style.transform = `translateX(${activo.offsetLeft - 4}px)`;
     }
   }
 
